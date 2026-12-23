@@ -143,7 +143,7 @@
 .wel-tip { position: absolute; pointer-events: none; background: rgba(15,23,42,.88); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, -130%); display: none; }
 .wel-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .wel-title { font-size: 30px; font-weight: 800; color: var(--ci-navy); margin: 6px 0 0; letter-spacing: -0.5px; }
-.wel-sub { font-size: 14px; color: #64748b; margin: 0; line-height: 1.55; }
+.wel-sub { font-size: 14px; color: #64748b; margin: 0; line-height: 1.55; white-space: nowrap; }
 .wel-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; }
 .wel-card.accent-top { border-top: 3px solid var(--ci-navy); }
 .wel-card.accent-left { border-left: 3px solid var(--ci-teal); }
@@ -354,7 +354,8 @@
         .rate-help { font-size: 11px; color: #94a3b8; font-weight: 700; margin-left: 2px; }
         .calc-box { margin-bottom: 15px; }
         .calc-subtitle { font-size: 13px; font-weight: 800; color: var(--gov-gray); margin-bottom: 6px; }
-        .calc-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; align-items: center; font-weight: 700;}    
+        .calc-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; align-items: center; font-weight: 700;}
+        .calc-row.calc-hint { justify-content: flex-end; font-size: 11px; color: #94a3b8; font-weight: 600; margin-top: -3px; }    
 
         .date-group span { margin: 0 4px !important; font-weight: 900 !important; color: #94a3b8 !important;}
         .price-container { justify-content: flex-start !important; gap: 5px !important; }
@@ -1262,7 +1263,19 @@ h1#site-title.identity-service { font-size: 22px; font-weight: 700; letter-spaci
                 <span>월차임 증액: <span style="font-size:11px; color:#64748b; font-weight:normal;"></span></span> 
                 <b id="calc-max-rent">-</b>
             </div>
-           
+            <!-- 보증금 증액분을 2번 칸의 적용 전환율로 월세로 바꾼 값과, 월차임 증액분과 합친 값 -->
+            <div id="calc-inc-conv-wrap" style="border-top: 1px solid #e2e8f0; margin-top: 6px; padding-top: 6px;">
+                <div class="calc-row" style="color: var(--gov-red);">
+                    <span>보증금 증액분 월세 환산:</span>
+                    <b id="calc-inc-conv">-</b>
+                </div>
+                <div class="calc-row calc-hint" id="calc-inc-conv-f"></div>
+                <div class="calc-row" style="color: var(--gov-red);">
+                    <span>월세로 모두 받으면 (월차임 + 환산):</span>
+                    <b id="calc-inc-total">-</b>
+                </div>
+                <div class="calc-row calc-hint" id="calc-inc-total-f"></div>
+            </div>
         </div>
 
         <div class="calc-box" style="margin-bottom: 0;">
@@ -2529,6 +2542,23 @@ let formulaStr = "";
                     formulaStr = `기준금리(${baseRate}%) × 4.5배 = ${Number(r2.toFixed(2))}% or 12% 중 낮은 값 적용`;
                 }
 
+                // 1번 칸: 보증금 증액분을 적용 전환율로 월세로 바꾼 값 + 월차임 증액분
+                {
+                    const rateTxt = `${Number(conversionRate.toFixed(2))}%`;
+                    const incConv = maxDep * 10000 * (conversionRate / 100) / 12;
+                    const incTotal = maxRent * 10000 + incConv;
+                    const setT = (id, t) => { const el = document.getElementById(id); if (el) el.innerText = t; };
+                    const rentTxt = maxRent.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '만원';
+                    if (depositVal > 0) {
+                        setT("calc-inc-conv", `월 ${Math.floor(incConv).toLocaleString()}원`);
+                        setT("calc-inc-conv-f", `${maxDep.toLocaleString()}만원 × ${rateTxt} ÷ 12`);
+                    } else { setT("calc-inc-conv", "-"); setT("calc-inc-conv-f", ""); }
+                    if (depositVal > 0 || rentVal > 0) {
+                        setT("calc-inc-total", `월 ${Math.floor(incTotal).toLocaleString()}원`);
+                        setT("calc-inc-total-f", `${rentTxt} + ${Math.floor(incConv).toLocaleString()}원 ≈ ${(Math.floor(incTotal) / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}만원`);
+                    } else { setT("calc-inc-total", "-"); setT("calc-inc-total-f", ""); }
+                }
+
                 document.getElementById("calc-conv-rate").innerText = `${Number(conversionRate.toFixed(2))}%`;
                 document.getElementById("calc-conv-formula").innerText = formulaStr;
 
@@ -3592,6 +3622,22 @@ window.Welcome = (function () {
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
     return { hide, onRegion, _showReb: showReb, _types: TYPES };
+})();
+</script>
+<script>
+// 첫 화면 안내 문구(wel-sub)는 한 줄로: 칸보다 길면 글자 크기만 조금씩 줄여요 (14px → 최소 10px)
+(function () {
+    function fitWelSub() {
+        const el = document.querySelector('.wel-sub');
+        if (!el || !el.clientWidth) return;
+        let size = 14;
+        el.style.fontSize = size + 'px';
+        while (el.scrollWidth > el.clientWidth && size > 10) { size -= 0.25; el.style.fontSize = size + 'px'; }
+    }
+    window.addEventListener('load', fitWelSub);
+    window.addEventListener('resize', fitWelSub);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWelSub);
+    fitWelSub();
 })();
 </script>
 </body>
