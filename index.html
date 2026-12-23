@@ -355,7 +355,6 @@
         .calc-box { margin-bottom: 15px; }
         .calc-subtitle { font-size: 13px; font-weight: 800; color: var(--gov-gray); margin-bottom: 6px; }
         .calc-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; align-items: center; font-weight: 700;}
-        .calc-row.calc-hint { justify-content: flex-end; font-size: 11px; color: #94a3b8; font-weight: 600; margin-top: -3px; }    
 
         .date-group span { margin: 0 4px !important; font-weight: 900 !important; color: #94a3b8 !important;}
         .price-container { justify-content: flex-start !important; gap: 5px !important; }
@@ -1264,17 +1263,15 @@ h1#site-title.identity-service { font-size: 22px; font-weight: 700; letter-spaci
                 <b id="calc-max-rent">-</b>
             </div>
             <!-- 보증금 증액분을 2번 칸의 적용 전환율로 월세로 바꾼 값과, 월차임 증액분과 합친 값 -->
-            <div id="calc-inc-conv-wrap" style="border-top: 1px solid #e2e8f0; margin-top: 6px; padding-top: 6px;">
-                <div class="calc-row" style="color: var(--gov-red);">
-                    <span>보증금 증액분 월세 환산:</span>
+            <div id="calc-inc-conv-wrap" style="border-top: 1px solid #e2e8f0; margin-top: 4px; padding-top: 4px;">
+                <div class="calc-row" id="calc-inc-conv-row" style="color: var(--gov-red); cursor: help;">
+                    <span>증액분 월세 환산:</span>
                     <b id="calc-inc-conv">-</b>
                 </div>
-                <div class="calc-row calc-hint" id="calc-inc-conv-f"></div>
-                <div class="calc-row" style="color: var(--gov-red);">
-                    <span>월세로 모두 받으면 (월차임 + 환산):</span>
+                <div class="calc-row" id="calc-inc-total-row" style="color: var(--gov-red); cursor: help; margin-bottom: 0;">
+                    <span>월세로 모두:</span>
                     <b id="calc-inc-total">-</b>
                 </div>
-                <div class="calc-row calc-hint" id="calc-inc-total-f"></div>
             </div>
         </div>
 
@@ -2548,15 +2545,17 @@ let formulaStr = "";
                     const incConv = maxDep * 10000 * (conversionRate / 100) / 12;
                     const incTotal = maxRent * 10000 + incConv;
                     const setT = (id, t) => { const el = document.getElementById(id); if (el) el.innerText = t; };
+                    // 계산식은 줄에 마우스를 올리면 보여요 (칸이 좁아 한 줄로 두려고)
+                    const setTip = (id, t) => { const el = document.getElementById(id); if (el) el.title = t; };
                     const rentTxt = maxRent.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '만원';
                     if (depositVal > 0) {
                         setT("calc-inc-conv", `월 ${Math.floor(incConv).toLocaleString()}원`);
-                        setT("calc-inc-conv-f", `${maxDep.toLocaleString()}만원 × ${rateTxt} ÷ 12`);
-                    } else { setT("calc-inc-conv", "-"); setT("calc-inc-conv-f", ""); }
+                        setTip("calc-inc-conv-row", `보증금 증액분 월세 환산: ${maxDep.toLocaleString()}만원 × ${rateTxt} ÷ 12`);
+                    } else { setT("calc-inc-conv", "-"); setTip("calc-inc-conv-row", "보증금 증액분 × 적용 전환율 ÷ 12"); }
                     if (depositVal > 0 || rentVal > 0) {
                         setT("calc-inc-total", `월 ${Math.floor(incTotal).toLocaleString()}원`);
-                        setT("calc-inc-total-f", `${rentTxt} + ${Math.floor(incConv).toLocaleString()}원 ≈ ${(Math.floor(incTotal) / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}만원`);
-                    } else { setT("calc-inc-total", "-"); setT("calc-inc-total-f", ""); }
+                        setTip("calc-inc-total-row", `월세로 모두 받으면 (월차임 + 환산): ${rentTxt} + ${Math.floor(incConv).toLocaleString()}원 ≈ ${(Math.floor(incTotal) / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}만원`);
+                    } else { setT("calc-inc-total", "-"); setTip("calc-inc-total-row", "월차임 증액 + 보증금 증액분 월세 환산"); }
                 }
 
                 document.getElementById("calc-conv-rate").innerText = `${Number(conversionRate.toFixed(2))}%`;
