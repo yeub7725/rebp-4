@@ -353,6 +353,12 @@
         .calc-setting input { width: 45px; text-align: right; border: 1px solid #cbd5e1; border-radius: 3px; font-weight: 900; color: var(--gov-red); outline: none; padding: 3px; font-size: 13px;}
         .rate-help { font-size: 11px; color: #94a3b8; font-weight: 700; margin-left: 2px; }
         .calc-box { margin-bottom: 15px; }
+        /* 계산기 안내 칸: 줄에 마우스를 올리거나(폰은 누르면) 바로 보여요 */
+        .calc-tip-row { position: relative; cursor: help; outline: none; }
+        .calc-tip-i { font-size: 11px; color: #94a3b8; font-weight: 700; }
+        .calc-tip { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 6px 16px rgba(15,23,42,0.14); padding: 8px 10px; font-size: 11.5px; font-weight: 600; line-height: 1.55; color: #334155; white-space: normal; }
+        .calc-tip b { color: var(--gov-blue); }
+        .calc-tip-row:hover .calc-tip, .calc-tip-row:focus .calc-tip, .calc-tip-row.open .calc-tip { display: block; }
         .calc-subtitle { font-size: 13px; font-weight: 800; color: var(--gov-gray); margin-bottom: 6px; }
         .calc-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; align-items: center; font-weight: 700;}
 
@@ -1141,6 +1147,13 @@ h1#site-title.identity-service { font-size: 22px; font-weight: 700; letter-spaci
                             </div>
                             <a href="https://www.law.go.kr/LSW/main.html" target="_blank" style="color: var(--gov-red); text-decoration: none; font-weight: 900; font-size: 14px;">www.law.go.kr</a>
                         </div>
+                        <div class="contact-item">
+                            <div style="display: flex; align-items: center;">
+                                <span class="contact-label">알리고</span>
+                                <span class="sub-desc" style="margin-left: 6px;">문자 발송 로그인</span>
+                            </div>
+                            <a href="https://smartsms.aligo.in/login.html" target="_blank" rel="noopener" style="color: var(--gov-red); text-decoration: none; font-weight: 900; font-size: 14px;">smartsms.aligo.in</a>
+                        </div>
                     </div>
                 </div> 
             </div> 
@@ -1264,13 +1277,15 @@ h1#site-title.identity-service { font-size: 22px; font-weight: 700; letter-spaci
             </div>
             <!-- 보증금 증액분을 2번 칸의 적용 전환율로 월세로 바꾼 값과, 월차임 증액분과 합친 값 -->
             <div id="calc-inc-conv-wrap" style="border-top: 1px solid #e2e8f0; margin-top: 4px; padding-top: 4px;">
-                <div class="calc-row" id="calc-inc-conv-row" style="color: var(--gov-red); cursor: help;">
-                    <span>증액분 월세 환산:</span>
+                <div class="calc-row calc-tip-row" id="calc-inc-conv-row" tabindex="0">
+                    <span>보증금 증액분 월세 환산 <span class="calc-tip-i">ⓘ</span></span>
                     <b id="calc-inc-conv">-</b>
+                    <div class="calc-tip" id="calc-inc-conv-tip"></div>
                 </div>
-                <div class="calc-row" id="calc-inc-total-row" style="color: var(--gov-red); cursor: help; margin-bottom: 0;">
-                    <span>월세로 모두:</span>
+                <div class="calc-row calc-tip-row" id="calc-inc-total-row" tabindex="0" style="margin-bottom: 0;">
+                    <span>월세로 받을 증액 합계 <span class="calc-tip-i">ⓘ</span></span>
                     <b id="calc-inc-total">-</b>
+                    <div class="calc-tip" id="calc-inc-total-tip"></div>
                 </div>
             </div>
         </div>
@@ -2545,17 +2560,18 @@ let formulaStr = "";
                     const incConv = maxDep * 10000 * (conversionRate / 100) / 12;
                     const incTotal = maxRent * 10000 + incConv;
                     const setT = (id, t) => { const el = document.getElementById(id); if (el) el.innerText = t; };
-                    // 계산식은 줄에 마우스를 올리면 보여요 (칸이 좁아 한 줄로 두려고)
-                    const setTip = (id, t) => { const el = document.getElementById(id); if (el) el.title = t; };
+                    // 계산식·근거는 줄에 마우스를 올리면(폰은 누르면) 뜨는 안내 칸에 넣어요
+                    const setTip = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+                    const rateLaw = isCom ? '상가건물 임대차보호법 제12조 (기준금리×4.5, 연 12% 중 낮은 값)' : '주택임대차보호법 제7조의2 (기준금리+2%, 연 10% 중 낮은 값)';
                     const rentTxt = maxRent.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '만원';
                     if (depositVal > 0) {
                         setT("calc-inc-conv", `월 ${Math.floor(incConv).toLocaleString()}원`);
-                        setTip("calc-inc-conv-row", `보증금 증액분 월세 환산: ${maxDep.toLocaleString()}만원 × ${rateTxt} ÷ 12`);
-                    } else { setT("calc-inc-conv", "-"); setTip("calc-inc-conv-row", "보증금 증액분 × 적용 전환율 ÷ 12"); }
+                        setTip("calc-inc-conv-tip", `<b>계산식</b> ${maxDep.toLocaleString()}만원 × ${rateTxt} ÷ 12 = 월 ${Math.floor(incConv).toLocaleString()}원<br>· 전환율 상한: ${rateLaw}<br>· 갱신 때 보증금을 월세로 바꾸려면 임차인 동의가 필요해요.`);
+                    } else { setT("calc-inc-conv", "-"); setTip("calc-inc-conv-tip", `<b>계산식</b> 보증금 증액분 × 적용 전환율 ÷ 12<br>· 전환율 상한: ${rateLaw}`); }
                     if (depositVal > 0 || rentVal > 0) {
                         setT("calc-inc-total", `월 ${Math.floor(incTotal).toLocaleString()}원`);
-                        setTip("calc-inc-total-row", `월세로 모두 받으면 (월차임 + 환산): ${rentTxt} + ${Math.floor(incConv).toLocaleString()}원 ≈ ${(Math.floor(incTotal) / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}만원`);
-                    } else { setT("calc-inc-total", "-"); setTip("calc-inc-total-row", "월차임 증액 + 보증금 증액분 월세 환산"); }
+                        setTip("calc-inc-total-tip", `<b>계산식</b> 월차임 증액 ${rentTxt} + 보증금 증액분 환산 ${Math.floor(incConv).toLocaleString()}원 = 월 ${Math.floor(incTotal).toLocaleString()}원 (약 ${(Math.floor(incTotal) / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}만원)<br>· 보증금 증액분까지 월세로 받으려면 임차인 동의가 필요해요.<br>· 등록 민간임대주택도 증액은 5% 범위이고, 보증금과 월세를 바꿀 때는 임차인 동의와 같은 전환율 상한이 적용돼요 (민간임대주택법 제44조, 시행규칙 제18조).`);
+                    } else { setT("calc-inc-total", "-"); setTip("calc-inc-total-tip", "<b>계산식</b> 월차임 증액 + 보증금 증액분 월세 환산"); }
                 }
 
                 document.getElementById("calc-conv-rate").innerText = `${Number(conversionRate.toFixed(2))}%`;
@@ -2584,6 +2600,12 @@ let formulaStr = "";
                 detailEl.innerText = detailFormulaText;
                 fitOneLine(detailEl);
             } 
+
+            // 폰에서는 줄을 누르면 안내 칸이 열리고, 다시 누르거나 다른 곳을 누르면 닫혀요
+            document.querySelectorAll('.calc-tip-row').forEach(row => {
+                row.addEventListener('click', e => { e.stopPropagation(); const open = !row.classList.contains('open'); document.querySelectorAll('.calc-tip-row.open').forEach(r => r.classList.remove('open')); if (open) row.classList.add('open'); });
+            });
+            document.addEventListener('click', () => document.querySelectorAll('.calc-tip-row.open').forEach(r => r.classList.remove('open')));
 
             depositInputLocal.addEventListener("input", updateCalculator);
             rentInputLocal.addEventListener("input", updateCalculator);
