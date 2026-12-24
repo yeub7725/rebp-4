@@ -353,6 +353,13 @@
         .calc-setting input { width: 45px; text-align: right; border: 1px solid #cbd5e1; border-radius: 3px; font-weight: 900; color: var(--gov-red); outline: none; padding: 3px; font-size: 13px;}
         .rate-help { font-size: 11px; color: #94a3b8; font-weight: 700; margin-left: 2px; }
         .calc-box { margin-bottom: 15px; }
+        /* 상가 환산보증금 초과: 1번 칸 금액 자리를 가리고 두 줄 안내를 크게 */
+        #calc-box-5pct { position: relative; }
+        .calc-over-note { display: none; position: absolute; right: 0; top: 24px; bottom: 0; width: 48%; flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; text-align: right; pointer-events: none; }
+        .calc-over-note .l1 { font-size: 16px; font-weight: 900; color: var(--gov-red); line-height: 1.25; }
+        .calc-over-note .l2 { font-size: 16px; font-weight: 900; color: var(--gov-blue); line-height: 1.25; }
+        #calc-box-5pct.scope-over .calc-over-note { display: flex; }
+        #calc-box-5pct.scope-over .calc-row > b { visibility: hidden; }
         /* 계산기 안내 칸: 줄에 마우스를 올리거나(폰은 누르면) 바로 보여요 */
         .calc-tip-row { position: relative; cursor: help; outline: none; }
         .calc-tip-i { font-size: 11px; color: #94a3b8; font-weight: 700; }
@@ -1257,8 +1264,10 @@ h1#site-title.identity-service { font-size: 22px; font-weight: 700; letter-spaci
         <div id="baseRateNote" style="font-size: 11px; color: #94a3b8; text-align: right; margin: -10px 0 8px;">한국은행 2026-11-26 결정 기준</div>
         <div id="rebConvNote"></div>
         
-       <div class="calc-box">
+       <div class="calc-box" id="calc-box-5pct">
             <div class="calc-subtitle">1. 5% 증액 범위 (1,2 모두 합의 시 가능)</div>
+            <!-- 상가인데 환산보증금이 상가법 적용 범위를 넘으면 금액 자리에 두 줄로 크게 (제2조 제3항: 제11조 5% 상한 빠짐) -->
+            <div class="calc-over-note" id="calc-over-1" aria-live="polite"><span class="l1">증액 상한 5% 미적용</span><span class="l2">당사자 합의</span></div>
             
             <div class="calc-row">
                 <span>보증금 증액: <span style="font-size:11px; color:#64748b; font-weight:normal;"></span></span> 
@@ -1299,7 +1308,7 @@ h1#site-title.identity-service { font-size: 22px; font-weight: 700; letter-spaci
                 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                     <span style="font-size: 12px; font-weight: 700;">보증금 <b id="calc-conv-target-text" style="color:var(--gov-gray);">0원</b> 월세 전환 시</span>
-                    <span style="font-size: 13px; font-weight: 900;">월 <b id="calc-conv-example" style="color:var(--gov-blue); font-size:15px;">-</b></span>
+                    <span style="font-size: 13px; font-weight: 900;"><span id="calc-conv-month">월 </span><b id="calc-conv-example" style="color:var(--gov-blue); font-size:15px;">-</b></span>
                 </div>
                 
                 <div id="calc-conv-detail-formula" style="font-size: 10px; color: #94a3b8; text-align: right; letter-spacing: -0.6px; white-space: nowrap;">
@@ -2503,6 +2512,24 @@ function showCategoryContent(contentId, clickedButton) {
                 }
             }
 
+            // 상가: 소재지·계약일(없으면 오늘) 기준 상가법 적용 범위(환산보증금)를 넘는지. 판정할 수 없으면 null
+            // (지도 탭 '적용되는 보호'와 같은 기준: 계약일 기준 행, 환산보증금 = 보증금 + 월세×100)
+            function comScopeState(depositVal, rentVal) {
+                if (typeof priorityData === 'undefined' || !priorityData) return null;
+                const g = id => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
+                const address = g('keyword');
+                if (!address) return null;
+                const region = (typeof selectedRegion !== 'undefined' && selectedRegion && address === selectedAddressName) ? selectedRegion : regionFromText(address);
+                if (!region) return null;
+                const t = new Date();
+                const d = toIsoDate(g('yy'), g('mm'), g('dd')) || `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+                const res = findPriorityRow(priorityData, '상가', d, region);
+                const row = res && res.row;
+                if (!row || row.inquiry || !row.scope_limit) return null;
+                const base = depositVal + rentVal * 100;
+                return { over: base > row.scope_limit, base, limit: row.scope_limit };
+            }
+
             function updateCalculator() {
                 let depositVal = parseInt(depositInputLocal.value.replace(/,/g, '')) || 0;
                 let rentVal = parseInt(rentInputLocal.value.replace(/,/g, '')) || 0;
@@ -2568,6 +2595,16 @@ let formulaStr = "";
                     } else { setT("calc-inc-total", "-"); setTip("calc-inc-total-tip", "<b>계산식</b> 월차임 증액 + 보증금 증액분 월세 환산"); }
                 }
 
+                // 상가 환산보증금 초과면 제11조(5% 상한)·제12조(전환율 상한)가 빠져요 (상가법 제2조 제3항)
+                const scopeSt = isCom ? comScopeState(depositVal, rentVal) : null;
+                const over = !!(scopeSt && scopeSt.over);
+                const box5 = document.getElementById("calc-box-5pct");
+                if (box5) box5.classList.toggle("scope-over", over);
+                if (over) {
+                    const overTip = `<b>환산보증금 ${scopeSt.base.toLocaleString()}만원</b>이 이 곳 상가법 적용 범위(${scopeSt.limit.toLocaleString()}만원 이하)를 넘어요.<br>· 5% 증액 상한(제11조)과 월차임 전환율 상한(제12조)이 적용되지 않아요 (상가건물 임대차보호법 제2조 제3항).<br>· 갱신 때는 조세·공과금·주변 시세 등을 고려해 차임과 보증금의 증감을 청구할 수 있어요 (제10조의2).`;
+                    ["calc-inc-conv-tip", "calc-inc-total-tip"].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = overTip; });
+                }
+
                 document.getElementById("calc-conv-rate").innerText = `${Number(conversionRate.toFixed(2))}%`;
                 document.getElementById("calc-conv-formula").innerText = formulaStr;
 
@@ -2591,6 +2628,14 @@ let formulaStr = "";
                     detailFormulaText = "전환할 금액 X (한국은행 기준금리×대통령령(4.5배) or 12% 작은 것) / 12";
                 }
                 const detailEl = document.getElementById("calc-conv-detail-formula");
+                const monthEl = document.getElementById("calc-conv-month");
+                if (over) {
+                    document.getElementById("calc-conv-rate").innerText = "당사자 합의";
+                    document.getElementById("calc-conv-formula").innerText = "환산보증금 초과 · 제12조 전환율 상한 미적용";
+                    document.getElementById("calc-conv-example").innerText = "당사자 합의";
+                    if (monthEl) monthEl.style.display = "none";
+                    detailFormulaText = "환산보증금이 상가법 적용 범위를 넘어 전환율 상한이 없어요 · 당사자 합의로 정해요";
+                } else if (monthEl) monthEl.style.display = "";
                 detailEl.innerText = detailFormulaText;
                 fitOneLine(detailEl);
             } 
@@ -2600,6 +2645,9 @@ let formulaStr = "";
                 row.addEventListener('click', e => { e.stopPropagation(); const open = !row.classList.contains('open'); document.querySelectorAll('.calc-tip-row.open').forEach(r => r.classList.remove('open')); if (open) row.classList.add('open'); });
             });
             document.addEventListener('click', () => document.querySelectorAll('.calc-tip-row.open').forEach(r => r.classList.remove('open')));
+
+            // 주소·계약일이 바뀌거나 최우선변제 표가 다 불러와지면 다시 계산 (analyzePriorityRepayment에서 불러요)
+            window.updateCalculator = updateCalculator;
 
             depositInputLocal.addEventListener("input", updateCalculator);
             rentInputLocal.addEventListener("input", updateCalculator);
@@ -2786,6 +2834,7 @@ fetch('data/priority_repayment.csv', { cache: 'no-cache' })
 
 function analyzePriorityRepayment() {
     if (window.Welcome) Welcome.onRegion(selectedRegion);
+    if (window.updateCalculator) window.updateCalculator();
     const typeEl = document.querySelector('input[name="bldgType"]:checked');
     const law = (typeEl && typeEl.value === 'com') ? '상가' : '주택';
     const address = document.getElementById('keyword').value.trim();
